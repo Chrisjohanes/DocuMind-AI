@@ -111,3 +111,23 @@ export async function deleteDocument(documentId) {
   }
   return response.json().catch(() => ({ deleted: true }));
 }
+
+export async function askDocumentQuestion(documentId, question) {
+  const id = encodeURIComponent(documentId);
+
+  const response = await fetch(buildUrl(`/api/documents/${id}/ask`), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ question }),
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      await parseError(response, "Failed to ask document question"),
+    );
+  }
+
+  return response.json();
+}

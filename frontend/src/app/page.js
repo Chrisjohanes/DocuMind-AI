@@ -18,6 +18,10 @@ export default function Home() {
     copiedId,
     selectedFile,
     summaries,
+    questions,
+    chatAnswers,
+    chatErrors,
+    askingId,
     error,
     documentError,
     uploadMessage,
@@ -32,12 +36,15 @@ export default function Home() {
     handleUpload,
     handleSummarize,
     handleCopySummary,
+    handleQuestionChange,
+    handleAskQuestion,
     requestDelete,
     cancelDelete,
     confirmDelete,
   } = useDashboard();
 
   const isHealthy = backendStatus?.status === "healthy";
+
   const processedCount = documents.filter(
     (d) => d.status === "processed",
   ).length;
@@ -51,6 +58,7 @@ export default function Home() {
             <div className="w-9 h-9 rounded-xl bg-blue-600 text-white font-bold flex items-center justify-center shadow-sm">
               D
             </div>
+
             <div>
               <h1 className="text-base font-bold text-slate-900 leading-tight">
                 DocuMind AI
@@ -66,6 +74,7 @@ export default function Home() {
                   isHealthy ? "bg-emerald-500" : "bg-rose-500"
                 }`}
               />
+
               {isHealthy ? "API Connected" : "API Offline"}
             </div>
 
@@ -85,6 +94,7 @@ export default function Home() {
         {error && (
           <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 flex items-center justify-between gap-4">
             <span>Backend unreachable: {error}</span>
+
             <button
               onClick={loadDashboard}
               className="font-semibold underline cursor-pointer"
@@ -100,12 +110,15 @@ export default function Home() {
             <div className="grid grid-cols-2 gap-3">
               <div className={`${styles.bentoCard} p-4`}>
                 <div className="text-xs text-slate-500">Total Docs</div>
+
                 <div className="text-2xl font-bold text-slate-900 mt-1">
                   {documents.length}
                 </div>
               </div>
+
               <div className={`${styles.bentoCard} p-4`}>
                 <div className="text-xs text-slate-500">Ready to AI</div>
+
                 <div className="text-2xl font-bold text-emerald-600 mt-1">
                   {processedCount}
                 </div>
@@ -121,15 +134,16 @@ export default function Home() {
             />
           </div>
 
-          {/* Right Rail: Search, Filter & Document Feed */}
+          {/* Right Rail: Documents */}
           <section className={`${styles.bentoCard} lg:col-span-8 p-5 sm:p-6`}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">
                   My Documents
                 </h2>
+
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Klik Summarize untuk mengekstrak poin penting dari dokumen.
+                  Summarize or ask AI questions about your documents.
                 </p>
               </div>
 
@@ -174,6 +188,7 @@ export default function Home() {
                 <p className="text-sm font-medium text-slate-700">
                   Tidak ada dokumen yang cocok
                 </p>
+
                 <p className="text-xs text-slate-500 mt-1">
                   Coba reset filter atau unggah dokumen baru di panel kiri.
                 </p>
@@ -188,15 +203,30 @@ export default function Home() {
                     isSummarizing={summarizingId === doc.id}
                     isDeleting={deletingId === doc.id}
                     isCopied={copiedId === doc.id}
+                    question={questions[doc.id] || ""}
+                    chatAnswer={chatAnswers[doc.id]}
+                    chatError={chatErrors[doc.id]}
+                    isAsking={askingId === doc.id}
                     disableSummarize={
                       summarizingId !== null || deletingId !== null || uploading
                     }
                     disableDelete={
-                      deletingId !== null || summarizingId !== null || uploading
+                      deletingId !== null ||
+                      summarizingId !== null ||
+                      askingId !== null ||
+                      uploading
+                    }
+                    disableAsk={
+                      askingId !== null ||
+                      deletingId !== null ||
+                      summarizingId !== null ||
+                      uploading
                     }
                     onSummarize={handleSummarize}
                     onDelete={() => requestDelete(doc)}
                     onCopySummary={handleCopySummary}
+                    onQuestionChange={handleQuestionChange}
+                    onAskQuestion={handleAskQuestion}
                   />
                 ))}
               </div>

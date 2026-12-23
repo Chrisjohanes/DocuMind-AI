@@ -8,6 +8,7 @@ import {
   uploadDocument,
   extractDocument,
   deleteDocument,
+  askDocumentQuestion,
 } from "@/services/api";
 
 const ALLOWED_EXTENSIONS = [".pdf", ".txt"];
@@ -22,6 +23,10 @@ export function useDashboard() {
   const [copiedId, setCopiedId] = useState(null);
   const [selectedFile, setSelectedFile] = useState(null);
   const [summaries, setSummaries] = useState({});
+  const [questions, setQuestions] = useState({});
+  const [chatAnswers, setChatAnswers] = useState({});
+  const [chatErrors, setChatErrors] = useState({});
+  const [askingId, setAskingId] = useState(null);
   const [error, setError] = useState("");
   const [documentError, setDocumentError] = useState("");
   const [uploadMessage, setUploadMessage] = useState("");
@@ -89,7 +94,7 @@ export function useDashboard() {
       setDocuments(result);
       setSelectedFile(null);
       setUploadMessage(
-        `${uploadedDocument.filename} uploaded and processed successfully.`
+        `${uploadedDocument.filename} uploaded and processed successfully.`,
       );
 
       const fileInput = document.getElementById("document-upload");
@@ -124,6 +129,59 @@ export function useDashboard() {
     }
   }, []);
 
+  const handleQuestionChange = useCallback((documentId, value) => {
+    setQuestions((prev) => ({
+      ...prev,
+      [documentId]: value,
+    }));
+
+    setChatErrors((prev) => ({
+      ...prev,
+      [documentId]: "",
+    }));
+  }, []);
+
+  const handleAskQuestion = useCallback(
+    async (documentId) => {
+      const question = questions[documentId]?.trim();
+
+      if (!question) {
+        setChatErrors((prev) => ({
+          ...prev,
+          [documentId]: "Please enter a question first.",
+        }));
+        return;
+      }
+
+      setAskingId(documentId);
+
+      setChatErrors((prev) => ({
+        ...prev,
+        [documentId]: "",
+      }));
+
+      try {
+        const result = await askDocumentQuestion(documentId, question);
+
+        setChatAnswers((prev) => ({
+          ...prev,
+          [documentId]: {
+            question: result.question,
+            answer: result.answer,
+          },
+        }));
+      } catch (err) {
+        setChatErrors((prev) => ({
+          ...prev,
+          [documentId]: err.message,
+        }));
+      } finally {
+        setAskingId(null);
+      }
+    },
+    [questions],
+  );
+
   const handleCopySummary = useCallback(
     async (documentId) => {
       const text = summaries[documentId];
@@ -132,7 +190,7 @@ export function useDashboard() {
       setCopiedId(documentId);
       setTimeout(() => setCopiedId(null), 1800);
     },
-    [summaries]
+    [summaries],
   );
 
   const requestDelete = useCallback((doc) => {
@@ -196,6 +254,10 @@ export function useDashboard() {
     copiedId,
     selectedFile,
     summaries,
+    questions,
+    chatAnswers,
+    chatErrors,
+    askingId,
     error,
     documentError,
     uploadMessage,
@@ -209,6 +271,8 @@ export function useDashboard() {
     handleFileChange,
     handleUpload,
     handleSummarize,
+    handleQuestionChange,
+    handleAskQuestion,
     handleCopySummary,
     requestDelete,
     cancelDelete,

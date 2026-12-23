@@ -1,3 +1,4 @@
+
 import requests
 
 from app.core.config import OLLAMA_BASE_URL, OLLAMA_MODEL
@@ -9,7 +10,11 @@ def generate_ai_response(prompt: str) -> str:
     payload = {
         "model": OLLAMA_MODEL,
         "prompt": prompt,
-        "stream": False
+        "stream": False,
+        "keep_alive": "5m",
+        "options": {
+            "temperature": 0.2
+        }
     }
 
     response = requests.post(
@@ -22,4 +27,11 @@ def generate_ai_response(prompt: str) -> str:
 
     result = response.json()
 
-    return result.get("response", "").strip()
+    ai_response = result.get("response", "").strip()
+
+    if not ai_response:
+        raise ValueError(
+            f"Ollama returned an empty response. Details: {result}"
+        )
+
+    return ai_response
