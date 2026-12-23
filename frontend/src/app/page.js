@@ -1,307 +1,222 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import {
-  checkBackendHealth,
-  getDocuments,
-  summarizeDocument,
-  uploadDocument,
-  extractDocument,
-} from "@/services/api";
+import styles from "./dashboard.module.css";
+import { useDashboard } from "./hooks/useDashboard";
+import { UploadSection } from "./components/uploadSection";
+import { DocumentCard } from "./components/documentCard";
+import { ConfirmDeleteModal } from "./components/confirmDeleteModal";
 
 export default function Home() {
-  const [backendStatus, setBackendStatus] = useState(null);
-  const [documents, setDocuments] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [summarizingId, setSummarizingId] = useState(null);
-  const [selectedFile, setSelectedFile] = useState(null);
-  const [summaries, setSummaries] = useState({});
-  const [error, setError] = useState("");
-  const [documentError, setDocumentError] = useState("");
-  const [uploadMessage, setUploadMessage] = useState("");
+  const {
+    backendStatus,
+    documents,
+    filteredDocuments,
+    loading,
+    uploading,
+    summarizingId,
+    deletingId,
+    copiedId,
+    selectedFile,
+    summaries,
+    error,
+    documentError,
+    uploadMessage,
+    toastMessage,
+    pendingDeleteDoc,
+    searchQuery,
+    statusFilter,
+    setSearchQuery,
+    setStatusFilter,
+    loadDashboard,
+    handleFileChange,
+    handleUpload,
+    handleSummarize,
+    handleCopySummary,
+    requestDelete,
+    cancelDelete,
+    confirmDelete,
+  } = useDashboard();
 
-  async function loadDashboard() {
-    setLoading(true);
-    setError("");
-    setDocumentError("");
-
-    try {
-      const health = await checkBackendHealth();
-      setBackendStatus(health);
-
-      const result = await getDocuments();
-      setDocuments(result);
-    } catch (err) {
-      if (!backendStatus) {
-        setError(err.message);
-      } else {
-        setDocumentError(err.message);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleUpload() {
-    if (!selectedFile) {
-      setDocumentError("Please select a PDF or TXT file first.");
-      return;
-    }
-
-    const allowedTypes = [".pdf", ".txt"];
-    const fileExtension = selectedFile.name
-      .substring(selectedFile.name.lastIndexOf("."))
-      .toLowerCase();
-
-    if (!allowedTypes.includes(fileExtension)) {
-      setDocumentError("Only PDF and TXT files are allowed.");
-      return;
-    }
-
-    setUploading(true);
-    setDocumentError("");
-    setUploadMessage("");
-
-    try {
-      // Step 1: Upload document
-      const uploadedDocument = await uploadDocument(selectedFile);
-
-      // Step 2: Extract document text
-      await extractDocument(uploadedDocument.id);
-
-      // Step 3: Refresh document list
-      const result = await getDocuments();
-      setDocuments(result);
-
-      setSelectedFile(null);
-      setUploadMessage(
-        `${uploadedDocument.filename} uploaded and processed successfully.`,
-      );
-
-      // Reset file input
-      const fileInput = document.getElementById("document-upload");
-      if (fileInput) {
-        fileInput.value = "";
-      }
-    } catch (err) {
-      setDocumentError(err.message);
-      // Refresh in case upload succeeded but extraction failed
-      try {
-        const result = await getDocuments();
-        setDocuments(result);
-      } catch {
-        // Keep the original error
-      }
-    } finally {
-      setUploading(false);
-    }
-  }
-
-  async function handleSummarize(documentId) {
-    setSummarizingId(documentId);
-    setDocumentError("");
-
-    try {
-      const result = await summarizeDocument(documentId);
-
-      setSummaries((previous) => ({
-        ...previous,
-        [documentId]: result.summary,
-      }));
-    } catch (err) {
-      setDocumentError(err.message);
-    } finally {
-      setSummarizingId(null);
-    }
-  }
-
-  useEffect(() => {
-    loadDashboard();
-  }, []);
+  const isHealthy = backendStatus?.status === "healthy";
+  const processedCount = documents.filter(
+    (d) => d.status === "processed",
+  ).length;
 
   return (
-    <main className="min-h-screen bg-gray-100 p-6 md:p-10">
-      <div className="max-w-5xl mx-auto">
-        {/* Header */}
-        <header className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">DocuMind AI</h1>
-
-          <p className="text-gray-500 mt-2">AI-Powered Document Assistant</p>
-        </header>
-
-        {/* Backend Status */}
-        <section className="bg-white border border-gray-200 rounded-xl p-5 mb-6">
-          <div className="flex items-center justify-between">
+    <div className={styles.workspaceShell}>
+      {/* Sticky Topbar */}
+      <header className={styles.topbar}>
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white font-bold flex items-center justify-center shadow-sm">
+              D
+            </div>
             <div>
-              <h2 className="font-semibold text-gray-800">
-                Backend Connection
-              </h2>
+              <h1 className="text-base font-bold text-slate-900 leading-tight">
+                DocuMind AI
+              </h1>
+              <p className="text-xs text-slate-500">Document Assistant</p>
+            </div>
+          </div>
 
-              <p className="text-sm text-gray-500 mt-1">
-                FastAPI backend status
-              </p>
+          <div className="flex items-center gap-3">
+            <div className="hidden sm:flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-full bg-slate-100 text-slate-700">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isHealthy ? "bg-emerald-500" : "bg-rose-500"
+                }`}
+              />
+              {isHealthy ? "API Connected" : "API Offline"}
             </div>
 
-            <span
-              className={`text-sm font-medium px-3 py-1 rounded-full ${
-                backendStatus?.status === "healthy"
-                  ? "bg-green-100 text-green-700"
-                  : "bg-red-100 text-red-700"
-              }`}
+            <button
+              onClick={loadDashboard}
+              disabled={loading || uploading || Boolean(deletingId)}
+              className="text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 transition cursor-pointer"
             >
-              {backendStatus?.status === "healthy"
-                ? "Connected"
-                : "Disconnected"}
-            </span>
+              {loading ? "Syncing..." : "Refresh"}
+            </button>
           </div>
+        </div>
+      </header>
 
-          <button
-            onClick={loadDashboard}
-            disabled={loading || uploading}
-            className="mt-4 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white px-4 py-2 rounded-lg text-sm"
-          >
-            {loading ? "Refreshing..." : "Refresh Dashboard"}
-          </button>
-
-          {error && <p className="text-red-600 text-sm mt-3">{error}</p>}
-        </section>
-
-        {/* Upload Document */}
-        <section className="bg-white border border-gray-200 rounded-xl p-5 mb-6">
-          <h2 className="text-xl font-semibold text-gray-900">
-            Upload Document
-          </h2>
-
-          <p className="text-sm text-gray-500 mt-1 mb-5">
-            Upload your PDF or TXT documents for AI processing.
-          </p>
-
-          <input
-            id="document-upload"
-            type="file"
-            accept=".pdf,.txt,application/pdf,text/plain"
-            onChange={(event) => {
-              setSelectedFile(event.target.files?.[0] || null);
-              setDocumentError("");
-              setUploadMessage("");
-            }}
-            disabled={uploading}
-            className="block w-full text-sm text-gray-600
-              file:mr-4 file:py-2 file:px-4
-              file:rounded-lg file:border-0
-              file:bg-blue-50 file:text-blue-700
-              hover:file:bg-blue-100"
-          />
-
-          {selectedFile && (
-            <p className="text-sm text-gray-500 mt-3">
-              Selected: {selectedFile.name}
-            </p>
-          )}
-
-          <button
-            onClick={handleUpload}
-            disabled={!selectedFile || uploading}
-            className="mt-5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white font-medium px-5 py-2.5 rounded-lg text-sm"
-          >
-            {uploading ? "Uploading and Processing..." : "Upload Document"}
-          </button>
-
-          {uploadMessage && (
-            <div className="mt-4 bg-green-50 border border-green-200 text-green-700 rounded-lg p-3 text-sm">
-              {uploadMessage}
-            </div>
-          )}
-        </section>
-
-        {/* Documents */}
-        <section className="bg-white border border-gray-200 rounded-xl p-5">
-          <div className="flex items-center justify-between mb-5">
-            <div>
-              <h2 className="text-xl font-semibold text-gray-900">
-                My Documents
-              </h2>
-
-              <p className="text-sm text-gray-500 mt-1">
-                Uploaded documents and AI summaries
-              </p>
-            </div>
-
-            <span className="text-sm text-gray-500">
-              {documents.length} documents
-            </span>
+      {/* Main Content */}
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+        {error && (
+          <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 flex items-center justify-between gap-4">
+            <span>Backend unreachable: {error}</span>
+            <button
+              onClick={loadDashboard}
+              className="font-semibold underline cursor-pointer"
+            >
+              Retry
+            </button>
           </div>
+        )}
 
-          {documentError && (
-            <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 mb-4 text-sm">
-              {documentError}
-            </div>
-          )}
-
-          {loading && documents.length === 0 ? (
-            <p className="text-gray-500 text-sm">Loading documents...</p>
-          ) : documents.length === 0 ? (
-            <p className="text-gray-500 text-sm">No documents uploaded yet.</p>
-          ) : (
-            <div className="space-y-4">
-              {documents.map((document) => (
-                <div
-                  key={document.id}
-                  className="border border-gray-200 rounded-lg p-4"
-                >
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div>
-                      <h3 className="font-medium text-gray-900">
-                        {document.filename}
-                      </h3>
-
-                      <p className="text-xs text-gray-500 mt-1">
-                        {document.file_type.toUpperCase()} ·{" "}
-                        {(document.file_size / 1024).toFixed(2)} KB
-                      </p>
-
-                      <span className="inline-block mt-2 text-xs bg-green-100 text-green-700 px-2 py-1 rounded">
-                        {document.status}
-                      </span>
-                    </div>
-
-                    <button
-                      onClick={() => handleSummarize(document.id)}
-                      disabled={
-                        summarizingId !== null ||
-                        uploading ||
-                        document.status !== "processed"
-                      }
-                      className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white px-4 py-2 rounded-lg text-sm"
-                    >
-                      {summarizingId === document.id
-                        ? "Summarizing..."
-                        : "Summarize"}
-                    </button>
-                  </div>
-
-                  {summaries[document.id] && (
-                    <div className="mt-5 border-t border-gray-200 pt-4">
-                      <h4 className="font-semibold text-gray-800 mb-2">
-                        AI Summary
-                      </h4>
-
-                      <div className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">
-                        {summaries[document.id]}
-                      </div>
-                    </div>
-                  )}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Rail: Upload & Stats */}
+          <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24">
+            <div className="grid grid-cols-2 gap-3">
+              <div className={`${styles.bentoCard} p-4`}>
+                <div className="text-xs text-slate-500">Total Docs</div>
+                <div className="text-2xl font-bold text-slate-900 mt-1">
+                  {documents.length}
                 </div>
-              ))}
+              </div>
+              <div className={`${styles.bentoCard} p-4`}>
+                <div className="text-xs text-slate-500">Ready to AI</div>
+                <div className="text-2xl font-bold text-emerald-600 mt-1">
+                  {processedCount}
+                </div>
+              </div>
             </div>
-          )}
-        </section>
 
-        <footer className="text-center text-xs text-gray-400 mt-8">
-          DocuMind AI - Development Environment
-        </footer>
-      </div>
-    </main>
+            <UploadSection
+              selectedFile={selectedFile}
+              uploading={uploading}
+              uploadMessage={uploadMessage}
+              onFileChange={handleFileChange}
+              onUpload={handleUpload}
+            />
+          </div>
+
+          {/* Right Rail: Search, Filter & Document Feed */}
+          <section className={`${styles.bentoCard} lg:col-span-8 p-5 sm:p-6`}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  My Documents
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Klik Summarize untuk mengekstrak poin penting dari dokumen.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari nama file..."
+                  className="text-sm px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                />
+
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="text-sm px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700"
+                >
+                  <option value="all">All</option>
+                  <option value="processed">Processed</option>
+                  <option value="failed">Failed</option>
+                </select>
+              </div>
+            </div>
+
+            {documentError && (
+              <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                {documentError}
+              </div>
+            )}
+
+            {loading && documents.length === 0 ? (
+              <div className="space-y-3">
+                {[1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="h-24 rounded-xl bg-slate-100 animate-pulse"
+                  />
+                ))}
+              </div>
+            ) : filteredDocuments.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 py-12 text-center">
+                <p className="text-sm font-medium text-slate-700">
+                  Tidak ada dokumen yang cocok
+                </p>
+                <p className="text-xs text-slate-500 mt-1">
+                  Coba reset filter atau unggah dokumen baru di panel kiri.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3.5">
+                {filteredDocuments.map((doc) => (
+                  <DocumentCard
+                    key={doc.id}
+                    documentItem={doc}
+                    summary={summaries[doc.id]}
+                    isSummarizing={summarizingId === doc.id}
+                    isDeleting={deletingId === doc.id}
+                    isCopied={copiedId === doc.id}
+                    disableSummarize={
+                      summarizingId !== null || deletingId !== null || uploading
+                    }
+                    disableDelete={
+                      deletingId !== null || summarizingId !== null || uploading
+                    }
+                    onSummarize={handleSummarize}
+                    onDelete={() => requestDelete(doc)}
+                    onCopySummary={handleCopySummary}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      </main>
+
+      {toastMessage && (
+        <div className="fixed bottom-5 right-5 z-40 rounded-xl border border-emerald-200 bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-lg">
+          {toastMessage}
+        </div>
+      )}
+
+      <ConfirmDeleteModal
+        targetDoc={pendingDeleteDoc}
+        isDeleting={Boolean(deletingId)}
+        onCancel={cancelDelete}
+        onConfirm={confirmDelete}
+      />
+    </div>
   );
 }
