@@ -10,6 +10,12 @@ from app.services.ai_service import generate_ai_response
 
 from pathlib import Path
 
+from app.schemas.chat import (
+    DocumentQuestionRequest,
+    DocumentQuestionResponse
+)
+from app.services.document_qa_service import answer_document_question
+
 router = APIRouter(
     prefix="/api/documents",
     tags=["Documents"]
@@ -229,3 +235,54 @@ def delete_document(
             status_code=500,
             detail=f"Failed to delete document: {str(error)}"
         )
+
+
+@router.post(
+    "/{document_id}/ask",
+    response_model=DocumentQuestionResponse
+)
+def ask_document_question(
+    document_id: int,
+    request: DocumentQuestionRequest,
+    db: Session = Depends(get_db)
+):
+    document = db.query(Document).filter(
+        Document.id == document_id
+    ).first()
+
+    if not document:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found."
+        )
+
+    if not document.extracted_text:
+        raise HTTPException(
+            status_code=400,
+            detail="Document text has not been extracted."
+        )
+
+    try:
+        answer = answer_document_question(
+            document_text=document.extracted_text,
+            question=request.question
+        )
+
+        return DocumentQuestionResponse(
+            document_id=document.id,
+            question=request.question,
+            answer=answer
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to answer question: {str(error)}"
+        )
+

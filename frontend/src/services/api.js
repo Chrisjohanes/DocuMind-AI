@@ -1,113 +1,133 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL || "").replace(
+  /\/+$/,
+  "",
+);
 
-// Check backend connection
+function buildUrl(path) {
+  if (!API_BASE_URL) {
+    throw new Error("NEXT_PUBLIC_API_BASE_URL is not configured.");
+  }
+  return `${API_BASE_URL}${path}`;
+}
+
+async function parseError(response, fallbackMessage) {
+  try {
+    const data = await response.json();
+    return (
+      data?.detail ||
+      data?.message ||
+      `${fallbackMessage} (HTTP ${response.status})`
+    );
+  } catch {
+    return `${fallbackMessage} (HTTP ${response.status})`;
+  }
+}
+
 export async function checkBackendHealth() {
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/health`);
-
-    if (!response.ok) {
-      throw new Error(`HTTP Error: ${response.status}`);
-    }
-
-    return await response.json();
-  } catch (error) {
-    throw new Error(error.message || "Unable to connect to backend server.");
+  const response = await fetch(buildUrl("/api/health"), { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error(await parseError(response, "Backend health check failed"));
   }
+  return response.json();
 }
 
-// Get all uploaded documents
 export async function getDocuments() {
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/documents`);
-
-    if (!response.ok) {
-      throw new Error(`HTTP Error: ${response.status}`);
-    }
-
-    return await response.json();
-  } catch (error) {
-    throw new Error(error.message || "Failed to fetch documents.");
+  const response = await fetch(buildUrl("/api/documents"), {
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(await parseError(response, "Failed to fetch documents"));
   }
+  return response.json();
 }
 
-// Get document details
 export async function getDocumentDetail(documentId) {
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/documents/${documentId}`);
-
-    if (!response.ok) {
-      throw new Error(`HTTP Error: ${response.status}`);
-    }
-
-    return await response.json();
-  } catch (error) {
-    throw new Error(error.message || "Failed to fetch document details.");
-  }
-}
-
-// Summarize document
-export async function summarizeDocument(documentId) {
-  try {
-    const response = await fetch(
-      `${API_BASE_URL}/api/documents/${documentId}/summarize`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-      },
+  const id = encodeURIComponent(documentId);
+  const response = await fetch(buildUrl(`/api/documents/${id}`), {
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(
+      await parseError(response, "Failed to fetch document details"),
     );
-
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.detail || `HTTP Error: ${response.status}`);
-    }
-
-    return await response.json();
-  } catch (error) {
-    throw new Error(error.message || "Failed to summarize document.");
   }
+  return response.json();
 }
 
-// Upload document
 export async function uploadDocument(file) {
-  try {
-    const formData = new FormData();
-    formData.append("file", file);
+  const formData = new FormData();
+  formData.append("file", file);
 
-    const response = await fetch(`${API_BASE_URL}/api/documents/upload`, {
-      method: "POST",
-      body: formData,
-    });
+  const response = await fetch(buildUrl("/api/documents/upload"), {
+    method: "POST",
+    body: formData,
+  });
 
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.detail || "Failed to upload document.");
-    }
-
-    return await response.json();
-  } catch (error) {
-    throw new Error(error.message || "Unable to upload document.");
+  if (!response.ok) {
+    throw new Error(await parseError(response, "Failed to upload document"));
   }
+  return response.json();
 }
 
-// Extract document text
 export async function extractDocument(documentId) {
-  try {
-    const response = await fetch(
-      `${API_BASE_URL}/api/documents/${documentId}/extract`,
-      {
-        method: "POST",
-      },
+  const id = encodeURIComponent(documentId);
+  const response = await fetch(buildUrl(`/api/documents/${id}/extract`), {
+    method: "POST",
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      await parseError(response, "Failed to extract document text"),
     );
-
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.detail || "Failed to extract document text.");
-    }
-
-    return await response.json();
-  } catch (error) {
-    throw new Error(error.message || "Unable to extract document text.");
   }
+  return response.json();
+}
+
+export async function summarizeDocument(documentId) {
+  const id = encodeURIComponent(documentId);
+  const response = await fetch(buildUrl(`/api/documents/${id}/summarize`), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseError(response, "Failed to summarize document"));
+  }
+  return response.json();
+}
+
+export async function deleteDocument(documentId) {
+  const id = encodeURIComponent(documentId);
+  const response = await fetch(buildUrl(`/api/documents/${id}`), {
+    method: "DELETE",
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseError(response, "Failed to delete document"));
+  }
+
+  if (response.status === 204) {
+    return { deleted: true };
+  }
+  return response.json().catch(() => ({ deleted: true }));
+}
+
+export async function askDocumentQuestion(documentId, question) {
+  const id = encodeURIComponent(documentId);
+
+  const response = await fetch(buildUrl(`/api/documents/${id}/ask`), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ question }),
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      await parseError(response, "Failed to ask document question"),
+    );
+  }
+
+  return response.json();
 }

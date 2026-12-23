@@ -1,0 +1,56 @@
+.workspaceShell {
+  min-height: 100vh;
+  background:
+    radial-gradient(
+      900px circle at 10% -10%,
+      rgba(37, 99, 235, 0.1),
+      transparent 50%
+    ),
+    radial-gradient(
+      700px circle at 95% 0%,
+      rgba(14, 165, 233, 0.08),
+      transparent 45%
+    ),
+    #f8fafc;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.85);
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.bentoCard {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.dropzoneActive {
+  border: 1.5px dashed #3b82f6;
+  background: #eff6ff;
+}
+
+.dropzoneIdle {
+  border: 1.5px dashed #cbd5e1;
+  background: #f8fafc;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.dropzoneIdle:hover {
+  border-color: #60a5fa;
+  background: #f1f5f9;
+}
+
+.summaryPanel {
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #2563eb;
+  border-radius: 0.75rem;
+}
